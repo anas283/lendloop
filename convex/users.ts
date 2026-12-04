@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
+import { requireAdmin } from "./lib/auth";
 
 /**
  * Upsert the signed-in Clerk user into the users table.
@@ -72,5 +73,43 @@ export const makeAdmin = internalMutation({
 
     await ctx.db.patch(user._id, { role: "admin" });
     return user._id;
+  },
+});
+
+/** Admin list of all users, without Clerk identifiers. */
+export const list = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+
+    const users = await ctx.db.query("users").order("desc").take(200);
+
+    return users.map((user) => ({
+      _id: user._id,
+      _creationTime: user._creationTime,
+      email: user.email,
+      name: user.name ?? null,
+      role: user.role,
+      trustedLender: user.trustedLender,
+    }));
+  },
+});
+
+/** Admin-only toggle for a user's trusted-lender flag. */
+export const markTrustedLender = mutation({
+  args: {
+    userId: v.id("users"),
+    trustedLender: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+
+    const user = await ctx.db.get("users", args.userId);
+    if (!user) {
+      throw new Error("User not found");
+    }
+
+    await ctx.db.patch(user._id, { trustedLender: args.trustedLender });
+    return null;
   },
 });

@@ -11,7 +11,6 @@ type IncomingRequest = FunctionReturnType<
   typeof api.requests.incomingRequests
 >[number];
 type MyRequest = FunctionReturnType<typeof api.requests.myRequests>[number];
-type AdminLoan = FunctionReturnType<typeof api.requests.adminLoans>[number];
 type RequestStatus = IncomingRequest["status"];
 
 const statusStyles: Record<RequestStatus, string> = {
@@ -64,7 +63,7 @@ function EmptyState({ children }: { children: ReactNode }) {
   );
 }
 
-export function RequestsPanel({ isAdmin }: { isAdmin: boolean }) {
+export function RequestsPanel() {
   return (
     <section className="flex w-full flex-col gap-6">
       <div>
@@ -86,12 +85,6 @@ export function RequestsPanel({ isAdmin }: { isAdmin: boolean }) {
           <MyRequests />
         </QueryErrorBoundary>
       </div>
-
-      {isAdmin ? (
-        <QueryErrorBoundary label="all loans">
-          <AdminLoans />
-        </QueryErrorBoundary>
-      ) : null}
     </section>
   );
 }
@@ -262,60 +255,6 @@ function MyRequestCard({ request }: { request: MyRequest }) {
           <h4 className="font-medium">
             {request.tool?.name ?? "Tool no longer listed"}
           </h4>
-          <p className="mt-1 text-sm text-zinc-600">
-            Owner: {personLabel(request.owner, "Unknown owner")}
-          </p>
-          <p className="mt-1 text-sm text-zinc-500">
-            {formatRange(request.startDate, request.endDate)}
-          </p>
-        </div>
-        <StatusBadge status={request.status} />
-      </div>
-    </li>
-  );
-}
-
-function AdminLoans() {
-  const requests = useQuery(api.requests.adminLoans, {});
-
-  return (
-    <section className="border-t border-zinc-200 pt-6">
-      <div className="flex items-center gap-2">
-        <h3 className="text-lg font-semibold tracking-tight">All loans</h3>
-        <span className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-xs font-medium text-white">
-          Admin
-        </span>
-      </div>
-      <p className="mt-1 text-sm text-zinc-600">
-        Every request across the platform, newest first.
-      </p>
-
-      {requests === undefined ? (
-        <LoadingState label="all loans" />
-      ) : requests.length === 0 ? (
-        <EmptyState>No requests have been made yet.</EmptyState>
-      ) : (
-        <ul className="mt-4 flex flex-col gap-3">
-          {requests.map((request) => (
-            <AdminLoanCard key={request._id} request={request} />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function AdminLoanCard({ request }: { request: AdminLoan }) {
-  return (
-    <li className="rounded-xl border border-zinc-200 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h4 className="font-medium">
-            {request.tool?.name ?? "Tool no longer listed"}
-          </h4>
-          <p className="mt-1 text-sm text-zinc-600">
-            Borrower: {personLabel(request.borrower, "Unknown borrower")}
-          </p>
           <p className="mt-1 text-sm text-zinc-600">
             Owner: {personLabel(request.owner, "Unknown owner")}
           </p>

@@ -9,6 +9,7 @@ import {
   useQuery,
 } from "convex/react";
 import { useState, type FormEvent } from "react";
+import { AdminPanel } from "./AdminPanel";
 import { RequestsPanel } from "./RequestsPanel";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
@@ -46,6 +47,7 @@ export default function DashboardPage() {
 
 function DashboardContent() {
   const me = useQuery(api.users.me, {});
+  const [tab, setTab] = useState<"overview" | "admin">("overview");
 
   if (me === undefined) {
     return <p className="text-zinc-600">Loading profile...</p>;
@@ -55,23 +57,77 @@ function DashboardContent() {
     return <p className="text-zinc-600">Syncing your profile...</p>;
   }
 
+  const isAdmin = me.role === "admin";
+  const activeTab = isAdmin ? tab : "overview";
+
   return (
-    <div className="flex w-full flex-col gap-10">
-      <div className="w-full max-w-xl rounded-xl border border-zinc-200 p-6">
-        <p className="text-sm font-medium">Current role</p>
-        <p className="mt-1 text-2xl font-semibold capitalize">{me.role}</p>
-        <p className="mt-4 text-sm text-zinc-600">
-          {me.name ? `${me.name} · ` : ""}
-          {me.email}
-        </p>
-        <p className="mt-1 text-sm text-zinc-500">
-          Trusted lender: {me.trustedLender ? "Yes" : "No"}
-        </p>
+    <div className="flex w-full flex-col gap-8">
+      <div
+        role="tablist"
+        aria-label="Dashboard sections"
+        className="flex items-center gap-1 border-b border-zinc-200"
+      >
+        <DashboardTab
+          label="Overview"
+          active={activeTab === "overview"}
+          onClick={() => setTab("overview")}
+        />
+        {isAdmin ? (
+          <DashboardTab
+            label="Admin"
+            active={activeTab === "admin"}
+            onClick={() => setTab("admin")}
+          />
+        ) : null}
       </div>
 
-      <ToolManager userId={me._id} />
-      <RequestsPanel isAdmin={me.role === "admin"} />
+      {activeTab === "admin" ? (
+        <AdminPanel />
+      ) : (
+        <div className="flex w-full flex-col gap-10">
+          <div className="w-full max-w-xl rounded-xl border border-zinc-200 p-6">
+            <p className="text-sm font-medium">Current role</p>
+            <p className="mt-1 text-2xl font-semibold capitalize">{me.role}</p>
+            <p className="mt-4 text-sm text-zinc-600">
+              {me.name ? `${me.name} · ` : ""}
+              {me.email}
+            </p>
+            <p className="mt-1 text-sm text-zinc-500">
+              Trusted lender: {me.trustedLender ? "Yes" : "No"}
+            </p>
+          </div>
+
+          <ToolManager userId={me._id} />
+          <RequestsPanel />
+        </div>
+      )}
     </div>
+  );
+}
+
+function DashboardTab({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+        active
+          ? "border-zinc-900 text-zinc-900"
+          : "border-transparent text-zinc-500 hover:text-zinc-900"
+      }`}
+    >
+      {label}
+    </button>
   );
 }
 

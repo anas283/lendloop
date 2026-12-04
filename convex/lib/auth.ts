@@ -23,7 +23,7 @@ export async function requireUser(ctx: QueryCtx | MutationCtx) {
 export async function requireAdmin(ctx: QueryCtx | MutationCtx) {
   const user = await requireUser(ctx);
   if (user.role !== "admin") {
-    throw new Error("Admin access required");
+    throw new Error("Forbidden");
   }
   return user;
 }
