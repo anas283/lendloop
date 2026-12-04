@@ -1,7 +1,13 @@
 import { v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
-import type { QueryCtx } from "./_generated/server";
-import { mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+} from "./_generated/server";
 import { requireAdmin, requireUser } from "./lib/auth";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -92,6 +98,18 @@ async function requestViews(ctx: QueryCtx, requests: Doc<"requests">[]) {
   );
 }
 
+/** Queue an n8n notification without blocking or failing the transaction. */
+async function scheduleNotification(
+  ctx: MutationCtx,
+  requestId: Id<"requests">,
+  event: string,
+) {
+  await ctx.scheduler.runAfter(0, internal.n8n.notifyRequest, {
+    requestId,
+    event,
+  });
+}
+
 /** Ask to borrow an available tool for an inclusive date range. */
 export const requestBorrow = mutation({
   args: {
@@ -143,7 +161,7 @@ export const requestBorrow = mutation({
       );
     }
 
-    return await ctx.db.insert("requests", {
+    const requestId = await ctx.db.insert("requests", {
       toolId: args.toolId,
       ownerId: tool.ownerId,
       borrowerId: user._id,
@@ -151,6 +169,9 @@ export const requestBorrow = mutation({
       endDate,
       status: "pending",
     });
+
+    await scheduleNotification(ctx, requestId, "request.created");
+    return requestId;
   },
 });
 
@@ -180,6 +201,7 @@ export const approveRequest = mutation({
 
     await ctx.db.patch("requests", request._id, { status: "approved" });
     await ctx.db.patch("tools", tool._id, { status: "lent" });
+    await scheduleNotification(ctx, request._id, "request.approved");
     return null;
   },
 });
@@ -209,6 +231,7 @@ export const declineRequest = mutation({
     }
 
     await ctx.db.patch("requests", request._id, { status: "declined" });
+    await scheduleNotification(ctx, request._id, "request.declined");
     return null;
   },
 });
@@ -239,6 +262,7 @@ export const markReturned = mutation({
 
     await ctx.db.patch("requests", request._id, { status: "returned" });
     await ctx.db.patch("tools", tool._id, { status: "available" });
+    await scheduleNotification(ctx, request._id, "request.returned");
     return null;
   },
 });
@@ -283,5 +307,99 @@ export const adminLoans = query({
 
     const requests = await ctx.db.query("requests").order("desc").take(100);
     return await requestViews(ctx, requests);
+  },
+});
+
+/**
+ * n8n automation: approved loans whose end date has passed and that have not
+ * been reminded about yet.
+ */
+export const listOverdueInternal = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const today = todayUtc();
+
+    const approved = await ctx.db
+      .query("requests")
+      .withIndex("by_status", (q) => q.eq("status", "approved"))
+      .take(200);
+
+    const overdue = approved
+      .filter(
+        (request) =>
+          request.endDate < today && request.reminderSentAt === undefined,
+      )
+      .sort((a, b) => a.endDate.localeCompare(b.endDate));
+
+    return await Promise.all(
+      overdue.map(async (request) => {
+        const [borrower, tool] = await Promise.all([
+          ctx.db.get("users", request.borrowerId),
+          ctx.db.get("tools", request.toolId),
+        ]);
+
+        return {
+          requestId: request._id,
+          borrowerEmail: borrower?.email ?? null,
+          toolName: tool?.name ?? null,
+          endDate: request.endDate,
+        };
+      }),
+    );
+  },
+});
+
+/**
+ * n8n automation: mark reminders as sent. Requests that already have a
+ * reminder timestamp are left untouched, so repeated calls are idempotent.
+ */
+export const markReminderSent = internalMutation({
+  args: { requestIds: v.array(v.id("requests")) },
+  handler: async (ctx, args) => {
+    let updated = 0;
+
+    for (const requestId of args.requestIds) {
+      const request = await ctx.db.get("requests", requestId);
+      if (!request || request.reminderSentAt !== undefined) {
+        continue;
+      }
+
+      await ctx.db.patch("requests", requestId, {
+        reminderSentAt: Date.now(),
+      });
+      updated += 1;
+    }
+
+    return { updated };
+  },
+});
+
+/** Internal lookup used by the n8n notification action to build its payload. */
+export const notificationDataInternal = internalQuery({
+  args: { requestId: v.id("requests") },
+  handler: async (ctx, args) => {
+    const request = await ctx.db.get("requests", args.requestId);
+    if (!request) {
+      return null;
+    }
+
+    const [tool, owner, borrower] = await Promise.all([
+      ctx.db.get("tools", request.toolId),
+      ctx.db.get("users", request.ownerId),
+      ctx.db.get("users", request.borrowerId),
+    ]);
+
+    return {
+      requestId: request._id,
+      toolId: request.toolId,
+      toolName: tool?.name ?? null,
+      ownerId: request.ownerId,
+      ownerEmail: owner?.email ?? null,
+      borrowerId: request.borrowerId,
+      borrowerEmail: borrower?.email ?? null,
+      startDate: request.startDate,
+      endDate: request.endDate,
+      status: request.status,
+    };
   },
 });
