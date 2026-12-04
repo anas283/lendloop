@@ -9,6 +9,7 @@ import {
   useQuery,
 } from "convex/react";
 import { useState, type FormEvent } from "react";
+import { RequestsPanel } from "./RequestsPanel";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 
@@ -69,6 +70,7 @@ function DashboardContent() {
       </div>
 
       <ToolManager userId={me._id} />
+      <RequestsPanel isAdmin={me.role === "admin"} />
     </div>
   );
 }
