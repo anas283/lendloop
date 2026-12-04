@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireUser } from "./lib/auth";
+import { requireAdmin, requireUser } from "./lib/auth";
 
 const toolStatus = v.union(
   v.literal("available"),
@@ -150,5 +150,50 @@ export const myListings = query({
       .withIndex("by_owner", (q) => q.eq("ownerId", user._id))
       .order("desc")
       .take(100);
+  },
+});
+
+/** Admin view of every tool, including its owner's email. */
+export const adminListings = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+
+    const tools = await ctx.db.query("tools").order("desc").take(200);
+
+    return await Promise.all(
+      tools.map(async (tool) => {
+        const owner = await ctx.db.get("users", tool.ownerId);
+
+        return {
+          _id: tool._id,
+          _creationTime: tool._creationTime,
+          ownerId: tool.ownerId,
+          name: tool.name,
+          category: tool.category,
+          condition: tool.condition,
+          description: tool.description,
+          status: tool.status,
+          ownerEmail: owner?.email ?? null,
+          ownerName: owner?.name ?? null,
+        };
+      }),
+    );
+  },
+});
+
+/** Admin override: delete any tool regardless of owner. */
+export const removeAnyTool = mutation({
+  args: { toolId: v.id("tools") },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+
+    const tool = await ctx.db.get("tools", args.toolId);
+    if (!tool) {
+      throw new Error("Tool not found");
+    }
+
+    await ctx.db.delete("tools", args.toolId);
+    return null;
   },
 });

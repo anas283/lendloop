@@ -297,6 +297,6 @@ describe("requests", () => {
 
     await expect(
       asBob.query(api.requests.adminLoans, {}),
-    ).rejects.toThrow("Admin access required");
+    ).rejects.toThrow("Forbidden");
   });
 });
