@@ -4,10 +4,17 @@ import { SignInButton, UserButton } from "@clerk/nextjs";
 import { Authenticated, Unauthenticated, useQuery } from "convex/react";
 import Link from "next/link";
 import { useState } from "react";
+import { RequestBorrowModal } from "@/components/RequestBorrowModal";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+
+type RequestTarget = { _id: Id<"tools">; name: string };
 
 export default function Home() {
   const [category, setCategory] = useState("");
+  const [requestTarget, setRequestTarget] = useState<RequestTarget | null>(
+    null,
+  );
   const trimmedCategory = category.trim();
 
   const tools = useQuery(
@@ -107,14 +114,49 @@ export default function Home() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-zinc-500">{tool.category}</p>
-                <p className="mt-3 text-sm text-zinc-600">
-                  Condition: {tool.condition}
-                </p>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3">
+                  <p className="text-sm text-zinc-600">
+                    Condition: {tool.condition}
+                  </p>
+
+                  <Authenticated>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRequestTarget({
+                          _id: tool._id,
+                          name: tool.name,
+                        })
+                      }
+                      className="rounded-full bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700"
+                    >
+                      Request
+                    </button>
+                  </Authenticated>
+                  <Unauthenticated>
+                    <SignInButton mode="modal">
+                      <button
+                        type="button"
+                        className="rounded-full border border-zinc-300 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-zinc-50"
+                      >
+                        Sign in to request
+                      </button>
+                    </SignInButton>
+                  </Unauthenticated>
+                </div>
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      {requestTarget ? (
+        <RequestBorrowModal
+          toolId={requestTarget._id}
+          toolName={requestTarget.name}
+          onClose={() => setRequestTarget(null)}
+        />
+      ) : null}
     </div>
   );
 }
