@@ -9,6 +9,8 @@
  */
 
 import type * as debug from "../debug.js";
+import type * as lib_auth from "../lib/auth.js";
+import type * as tools from "../tools.js";
 import type * as users from "../users.js";
 
 import type {
@@ -19,6 +21,8 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   debug: typeof debug;
+  "lib/auth": typeof lib_auth;
+  tools: typeof tools;
   users: typeof users;
 }>;
 
