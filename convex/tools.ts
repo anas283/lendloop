@@ -29,20 +29,22 @@ const cleanDescription = (value: string) =>
 export const listPublic = query({
   args: { category: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const category = args.category?.trim();
+    const category = args.category?.trim().toLowerCase();
 
-    const available = ctx.db
+    // Convex indexes support equality, not substring search. Read a bounded
+    // window and match case-insensitively in memory so "gar", "Garden", and
+    // "GARDEN" all find "Garden".
+    const tools = await ctx.db
       .query("tools")
-      .withIndex("by_status", (q) => q.eq("status", "available"));
+      .withIndex("by_status", (q) => q.eq("status", "available"))
+      .order("desc")
+      .take(category ? 500 : 100);
 
-    const tools = category
-      ? await available
-          .filter((q) => q.eq(q.field("category"), category))
-          .order("desc")
-          .take(100)
-      : await available.order("desc").take(100);
+    const matches = category
+      ? tools.filter((tool) => tool.category.toLowerCase().includes(category))
+      : tools;
 
-    return tools.map((tool) => ({
+    return matches.slice(0, 100).map((tool) => ({
       _id: tool._id,
       name: tool.name,
       category: tool.category,
