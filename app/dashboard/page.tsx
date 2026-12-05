@@ -9,33 +9,44 @@ import {
   useQuery,
 } from "convex/react";
 import { useState, type FormEvent } from "react";
+import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
+import { Alert, EmptyState, LoadingState } from "@/components/ui/feedback";
+import {
+  dangerButtonClass,
+  inputClass,
+  labelClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/components/ui/form";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AdminPanel } from "./AdminPanel";
 import { RequestsPanel } from "./RequestsPanel";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 
-const inputClass =
-  "w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500";
-
 export default function DashboardPage() {
   return (
-    <section className="mx-auto flex w-full max-w-5xl flex-col items-start gap-6 px-6 py-24">
-      <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
+    <section className="mx-auto flex w-full max-w-5xl flex-col items-start gap-6 px-4 py-10 sm:px-6 sm:py-16">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
+        <p className="text-sm text-zinc-600">
+          Manage your listings, review requests, and track loans.
+        </p>
+      </div>
 
       <AuthLoading>
-        <p className="text-zinc-600">Checking session...</p>
+        <LoadingState label="your session" />
       </AuthLoading>
 
       <Unauthenticated>
-        <p className="text-zinc-600">Sign in to view your dashboard.</p>
-        <SignInButton mode="modal">
-          <button
-            type="button"
-            className="mt-4 rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700"
-          >
-            Sign in
-          </button>
-        </SignInButton>
+        <EmptyState className="w-full">
+          <span className="block">Sign in to view your dashboard.</span>
+          <SignInButton mode="modal">
+            <button type="button" className={`mt-4 ${primaryButtonClass}`}>
+              Sign in
+            </button>
+          </SignInButton>
+        </EmptyState>
       </Unauthenticated>
 
       <Authenticated>
@@ -50,11 +61,23 @@ function DashboardContent() {
   const [tab, setTab] = useState<"overview" | "admin">("overview");
 
   if (me === undefined) {
-    return <p className="text-zinc-600">Loading profile...</p>;
+    return <LoadingState label="your profile" />;
   }
 
   if (me === null) {
-    return <p className="text-zinc-600">Syncing your profile...</p>;
+    return (
+      <p
+        role="status"
+        aria-live="polite"
+        className="mt-4 flex items-center gap-2 text-sm text-zinc-500"
+      >
+        <span
+          aria-hidden
+          className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-600"
+        />
+        Syncing your profile…
+      </p>
+    );
   }
 
   const isAdmin = me.role === "admin";
@@ -65,15 +88,17 @@ function DashboardContent() {
       <div
         role="tablist"
         aria-label="Dashboard sections"
-        className="flex items-center gap-1 border-b border-zinc-200"
+        className="flex items-center gap-1 overflow-x-auto border-b border-zinc-200"
       >
         <DashboardTab
+          id="tab-overview"
           label="Overview"
           active={activeTab === "overview"}
           onClick={() => setTab("overview")}
         />
         {isAdmin ? (
           <DashboardTab
+            id="tab-admin"
             label="Admin"
             active={activeTab === "admin"}
             onClick={() => setTab("admin")}
@@ -81,35 +106,46 @@ function DashboardContent() {
         ) : null}
       </div>
 
-      {activeTab === "admin" ? (
-        <AdminPanel />
-      ) : (
-        <div className="flex w-full flex-col gap-10">
-          <div className="w-full max-w-xl rounded-xl border border-zinc-200 p-6">
-            <p className="text-sm font-medium">Current role</p>
-            <p className="mt-1 text-2xl font-semibold capitalize">{me.role}</p>
-            <p className="mt-4 text-sm text-zinc-600">
-              {me.name ? `${me.name} · ` : ""}
-              {me.email}
-            </p>
-            <p className="mt-1 text-sm text-zinc-500">
-              Trusted lender: {me.trustedLender ? "Yes" : "No"}
-            </p>
-          </div>
+      <div
+        role="tabpanel"
+        id={`panel-${activeTab}`}
+        aria-labelledby={`tab-${activeTab}`}
+        className="flex w-full flex-col gap-8"
+      >
+        {activeTab === "admin" ? (
+          <AdminPanel />
+        ) : (
+          <div className="flex w-full flex-col gap-10">
+            <div className="w-full rounded-xl border border-zinc-200 bg-white p-5 sm:max-w-xl sm:p-6">
+              <p className="text-sm font-medium text-zinc-800">Current role</p>
+              <p className="mt-1 text-2xl font-semibold capitalize">
+                {me.role}
+              </p>
+              <p className="mt-4 text-sm text-zinc-600">
+                {me.name ? `${me.name} · ` : ""}
+                {me.email}
+              </p>
+              <p className="mt-1 text-sm text-zinc-500">
+                Trusted lender: {me.trustedLender ? "Yes" : "No"}
+              </p>
+            </div>
 
-          <ToolManager userId={me._id} />
-          <RequestsPanel />
-        </div>
-      )}
+            <ToolManager userId={me._id} />
+            <RequestsPanel />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
 function DashboardTab({
+  id,
   label,
   active,
   onClick,
 }: {
+  id: string;
   label: string;
   active: boolean;
   onClick: () => void;
@@ -117,10 +153,12 @@ function DashboardTab({
   return (
     <button
       type="button"
+      id={id}
       role="tab"
       aria-selected={active}
+      aria-controls={`panel-${id.replace("tab-", "")}`}
       onClick={onClick}
-      className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+      className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/30 focus-visible:ring-offset-2 ${
         active
           ? "border-zinc-900 text-zinc-900"
           : "border-transparent text-zinc-500 hover:text-zinc-900"
@@ -132,30 +170,36 @@ function DashboardTab({
 }
 
 function ToolManager({ userId }: { userId: Id<"users"> }) {
-  const listings = useQuery(api.tools.myListings, {});
-
   return (
     <>
       <CreateToolForm />
 
-      <section>
-        <h2 className="text-2xl font-semibold tracking-tight">My listings</h2>
-
-        {listings === undefined ? (
-          <p className="mt-4 text-sm text-zinc-500">Loading listings...</p>
-        ) : listings.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-dashed border-zinc-300 p-8 text-sm text-zinc-500">
-            You have not listed any tools yet.
-          </p>
-        ) : (
-          <ul className="mt-4 flex flex-col gap-3">
-            {listings.map((tool) => (
-              <ToolRow key={tool._id} tool={tool} userId={userId} />
-            ))}
-          </ul>
-        )}
-      </section>
+      <QueryErrorBoundary label="your listings">
+        <MyListings userId={userId} />
+      </QueryErrorBoundary>
     </>
+  );
+}
+
+function MyListings({ userId }: { userId: Id<"users"> }) {
+  const listings = useQuery(api.tools.myListings, {});
+
+  return (
+    <section>
+      <h2 className="text-2xl font-semibold tracking-tight">My listings</h2>
+
+      {listings === undefined ? (
+        <LoadingState label="listings" />
+      ) : listings.length === 0 ? (
+        <EmptyState>You have not listed any tools yet.</EmptyState>
+      ) : (
+        <ul className="mt-4 flex flex-col gap-3">
+          {listings.map((tool) => (
+            <ToolRow key={tool._id} tool={tool} userId={userId} />
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -187,7 +231,7 @@ function CreateToolForm() {
   }
 
   return (
-    <section className="w-full max-w-2xl rounded-xl border border-zinc-200 p-6">
+    <section className="w-full rounded-xl border border-zinc-200 bg-white p-5 sm:max-w-2xl sm:p-6">
       <h2 className="text-2xl font-semibold tracking-tight">List a tool</h2>
       <p className="mt-1 text-sm text-zinc-600">
         New listings start as available.
@@ -195,7 +239,7 @@ function CreateToolForm() {
 
       <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className={labelClass}>
             Name
             <input
               required
@@ -206,7 +250,7 @@ function CreateToolForm() {
             />
           </label>
 
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className={labelClass}>
             Category
             <input
               required
@@ -217,7 +261,7 @@ function CreateToolForm() {
             />
           </label>
 
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className={labelClass}>
             Condition
             <input
               required
@@ -229,7 +273,7 @@ function CreateToolForm() {
           </label>
         </div>
 
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <label className={labelClass}>
           Description
           <textarea
             required
@@ -241,21 +285,27 @@ function CreateToolForm() {
           />
         </label>
 
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {error ? <Alert>{error}</Alert> : null}
 
         <button
           type="submit"
           disabled={saving}
-          className="w-fit rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50"
+          className={`w-fit ${primaryButtonClass}`}
         >
-          {saving ? "Adding..." : "Add tool"}
+          {saving ? "Adding…" : "Add tool"}
         </button>
       </form>
     </section>
   );
 }
 
-function ToolRow({ tool, userId }: { tool: Doc<"tools">; userId: Id<"users"> }) {
+function ToolRow({
+  tool,
+  userId,
+}: {
+  tool: Doc<"tools">;
+  userId: Id<"users">;
+}) {
   const updateTool = useMutation(api.tools.update);
   const removeTool = useMutation(api.tools.remove);
   const [editing, setEditing] = useState(false);
@@ -309,10 +359,10 @@ function ToolRow({ tool, userId }: { tool: Doc<"tools">; userId: Id<"users"> }) 
 
   if (editing) {
     return (
-      <li className="rounded-xl border border-zinc-300 p-5">
+      <li className="rounded-xl border border-zinc-300 bg-white p-4 sm:p-5">
         <form onSubmit={handleSave} className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-3">
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className={labelClass}>
               Name
               <input
                 required
@@ -322,7 +372,7 @@ function ToolRow({ tool, userId }: { tool: Doc<"tools">; userId: Id<"users"> }) 
                 className={inputClass}
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className={labelClass}>
               Category
               <input
                 required
@@ -332,7 +382,7 @@ function ToolRow({ tool, userId }: { tool: Doc<"tools">; userId: Id<"users"> }) 
                 className={inputClass}
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className={labelClass}>
               Condition
               <input
                 required
@@ -344,7 +394,7 @@ function ToolRow({ tool, userId }: { tool: Doc<"tools">; userId: Id<"users"> }) 
             </label>
           </div>
 
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className={labelClass}>
             Description
             <textarea
               required
@@ -356,7 +406,7 @@ function ToolRow({ tool, userId }: { tool: Doc<"tools">; userId: Id<"users"> }) 
             />
           </label>
 
-          <label className="flex flex-col gap-1 text-sm font-medium sm:w-52">
+          <label className={`${labelClass} sm:w-52`}>
             Status
             <select
               value={status}
@@ -371,20 +421,20 @@ function ToolRow({ tool, userId }: { tool: Doc<"tools">; userId: Id<"users"> }) 
             </select>
           </label>
 
-          {error ? <p className="text-sm text-red-600">{error}</p> : null}
+          {error ? <Alert>{error}</Alert> : null}
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="submit"
               disabled={saving}
-              className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50"
+              className={primaryButtonClass}
             >
-              {saving ? "Saving..." : "Save"}
+              {saving ? "Saving…" : "Save"}
             </button>
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-50"
+              className={secondaryButtonClass}
             >
               Cancel
             </button>
@@ -395,14 +445,12 @@ function ToolRow({ tool, userId }: { tool: Doc<"tools">; userId: Id<"users"> }) 
   }
 
   return (
-    <li className="rounded-xl border border-zinc-200 p-5">
+    <li className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-medium">{tool.name}</h3>
-            <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium capitalize text-zinc-700">
-              {tool.status}
-            </span>
+            <StatusBadge status={tool.status} />
           </div>
           <p className="mt-1 text-sm text-zinc-500">
             {tool.category} · {tool.condition}
@@ -414,14 +462,15 @@ function ToolRow({ tool, userId }: { tool: Doc<"tools">; userId: Id<"users"> }) 
             <button
               type="button"
               onClick={() => setEditing(true)}
-              className="rounded-full border border-zinc-300 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-zinc-50"
+              className={secondaryButtonClass}
             >
               Edit
             </button>
             <button
               type="button"
               onClick={handleDelete}
-              className="rounded-full border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50"
+              aria-label={`Delete ${tool.name}`}
+              className={dangerButtonClass}
             >
               Delete
             </button>
@@ -430,7 +479,7 @@ function ToolRow({ tool, userId }: { tool: Doc<"tools">; userId: Id<"users"> }) 
       </div>
 
       <p className="mt-3 text-sm leading-6 text-zinc-600">{tool.description}</p>
-      {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
+      {error ? <Alert className="mt-2">{error}</Alert> : null}
     </li>
   );
 }

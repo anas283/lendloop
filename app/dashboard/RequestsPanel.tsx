@@ -3,22 +3,21 @@
 import type { FunctionReturnType } from "convex/server";
 import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
+import { Alert, EmptyState, LoadingState } from "@/components/ui/feedback";
+import {
+  dangerButtonClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/components/ui/form";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { api } from "@/convex/_generated/api";
 
 type IncomingRequest = FunctionReturnType<
   typeof api.requests.incomingRequests
 >[number];
 type MyRequest = FunctionReturnType<typeof api.requests.myRequests>[number];
-type RequestStatus = IncomingRequest["status"];
-
-const statusStyles: Record<RequestStatus, string> = {
-  pending: "bg-amber-50 text-amber-700",
-  approved: "bg-emerald-50 text-emerald-700",
-  declined: "bg-zinc-100 text-zinc-600",
-  returned: "bg-sky-50 text-sky-700",
-};
 
 function formatDate(value: string) {
   return new Date(`${value}T00:00:00.000Z`).toLocaleDateString(undefined, {
@@ -39,28 +38,6 @@ function personLabel(
 ) {
   if (!person) return fallback;
   return person.name ? `${person.name} (${person.email})` : person.email;
-}
-
-function StatusBadge({ status }: { status: RequestStatus }) {
-  return (
-    <span
-      className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${statusStyles[status]}`}
-    >
-      {status}
-    </span>
-  );
-}
-
-function LoadingState({ label }: { label: string }) {
-  return <p className="mt-4 text-sm text-zinc-500">Loading {label}...</p>;
-}
-
-function EmptyState({ children }: { children: ReactNode }) {
-  return (
-    <p className="mt-4 rounded-xl border border-dashed border-zinc-300 p-6 text-sm text-zinc-500">
-      {children}
-    </p>
-  );
 }
 
 export function RequestsPanel() {
@@ -147,7 +124,7 @@ function IncomingRequestCard({ request }: { request: IncomingRequest }) {
   }
 
   return (
-    <li className="rounded-xl border border-zinc-200 p-4">
+    <li className="rounded-xl border border-zinc-200 bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h4 className="font-medium">
@@ -175,9 +152,9 @@ function IncomingRequestCard({ request }: { request: IncomingRequest }) {
                     approveRequest({ requestId: request._id }),
                   )
                 }
-                className="rounded-full bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50"
+                className={`px-3 py-1.5 ${primaryButtonClass}`}
               >
-                {busy === "approve" ? "Approving..." : "Approve"}
+                {busy === "approve" ? "Approving…" : "Approve"}
               </button>
               <button
                 type="button"
@@ -187,9 +164,9 @@ function IncomingRequestCard({ request }: { request: IncomingRequest }) {
                     declineRequest({ requestId: request._id }),
                   )
                 }
-                className="rounded-full border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
+                className={`px-3 py-1.5 ${dangerButtonClass}`}
               >
-                {busy === "decline" ? "Declining..." : "Decline"}
+                {busy === "decline" ? "Declining…" : "Decline"}
               </button>
             </>
           ) : (
@@ -199,19 +176,15 @@ function IncomingRequestCard({ request }: { request: IncomingRequest }) {
               onClick={() =>
                 run("return", () => markReturned({ requestId: request._id }))
               }
-              className="rounded-full border border-zinc-300 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-zinc-50 disabled:opacity-50"
+              className={`px-3 py-1.5 ${secondaryButtonClass}`}
             >
-              {busy === "return" ? "Marking returned..." : "Mark returned"}
+              {busy === "return" ? "Marking returned…" : "Mark returned"}
             </button>
           )}
         </div>
       ) : null}
 
-      {error ? (
-        <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Alert className="mt-3">{error}</Alert> : null}
     </li>
   );
 }
@@ -231,7 +204,10 @@ function MyRequests() {
       ) : requests.length === 0 ? (
         <EmptyState>
           You have not requested anything yet.{" "}
-          <Link href="/" className="font-medium text-zinc-900 underline">
+          <Link
+            href="/"
+            className="rounded font-medium text-zinc-900 underline underline-offset-2 hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/30 focus-visible:ring-offset-2"
+          >
             Browse available tools
           </Link>
           .
@@ -249,7 +225,7 @@ function MyRequests() {
 
 function MyRequestCard({ request }: { request: MyRequest }) {
   return (
-    <li className="rounded-xl border border-zinc-200 p-4">
+    <li className="rounded-xl border border-zinc-200 bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h4 className="font-medium">
