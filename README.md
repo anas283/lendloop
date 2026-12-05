@@ -130,6 +130,67 @@ Content-Type: application/json; charset=utf-8
 The invalid branch never calls Slack. A missing `x-lendloop-signature` header
 also fails the IF check and returns the same `401`.
 
+## n8n overdue reminder workflow
+
+[`n8n/workflow-overdue-reminders.json`](n8n/workflow-overdue-reminders.json)
+runs every day at **09:00** and:
+
+1. Calls `GET {CONVEX_SITE_URL}/api/overdue` with the shared bearer token.
+2. Loops over the overdue loans in batches of 10.
+3. Sends one Slack reminder per loan with the tool, borrower, due date, and
+   request ID.
+4. Merges the original request IDs back into the Slack responses.
+5. Calls `POST {CONVEX_SITE_URL}/api/reminders/ack` with
+   `{ requestIds: [...] }` for the batch.
+6. Stops the execution on any non-2xx HTTP response or Slack error. The HTTP
+   Request nodes leave **Never Error** off and are explicitly set to
+   `stopWorkflow`; errors are never swallowed.
+
+The Convex endpoint only returns approved loans whose `endDate` is in the past
+and whose `reminderSentAt` is unset. Acknowledging a batch sets
+`reminderSentAt`, so a successful run does not repeat the same reminders.
+
+### Import and configuration
+
+1. In n8n, open **Workflows → Import from File** and choose
+   `n8n/workflow-overdue-reminders.json`.
+2. Open `Slack - Send Overdue Reminder` and select your Slack **Access Token**
+   credential. Replace the placeholder channel `C0123456789` with your real
+   channel ID or `#channel`. If you use an OAuth2 credential instead, set the
+   node's **Authentication** field to **OAuth2**.
+3. Set these environment variables in the n8n process (Docker `.env`,
+   `docker-compose.yml`, systemd unit, or n8n Cloud environment settings):
+
+   ```bash
+   # No trailing slash.
+   CONVEX_SITE_URL=https://YOUR_DEPLOYMENT.convex.site
+   N8N_SHARED_SECRET=the-same-bearer-secret-used-by-convex
+   ```
+
+   Restart n8n after changing environment variables. The workflow reads them
+   with `$env`. If your instance sets `N8N_BLOCK_ENV_ACCESS_IN_NODE=true`, set it
+   to `false` or use n8n Variables instead.
+
+4. Confirm the Convex deployment has the same bearer secret:
+
+   ```bash
+   npx convex env set N8N_SHARED_SECRET "the-same-bearer-secret"
+   ```
+
+5. Save and activate the workflow. The schedule uses the workflow/instance
+   timezone; 09:00 is local to that timezone.
+
+### Failure behavior
+
+- `GET /api/overdue` returning `401`, `500`, or any other non-2xx stops the
+  workflow before any reminder is sent.
+- A Slack failure stops the workflow before the batch is acknowledged.
+- `POST /api/reminders/ack` returning any non-2xx stops the workflow and leaves
+  the batch unacknowledged.
+- Failed executions are visible in n8n's **Executions** view. Because a batch is
+  only acknowledged after all its Slack messages succeed, a retry can resend
+  reminders for a batch that was notified but not acknowledged.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

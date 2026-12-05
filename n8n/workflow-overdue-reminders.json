@@ -1,0 +1,278 @@
+{
+  "name": "LendLoop - Overdue Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "7a3b8c9d-1e2f-4a5b-8c6d-0e1f2a3b4c5d",
+      "name": "Schedule - Daily 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.CONVEX_SITE_URL }}/api/overdue",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.N8N_SHARED_SECRET }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8b4c9d0e-2f3a-4b6c-9d7e-1f2a3b4c5d6e",
+      "name": "HTTP - Get Overdue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -540,
+        0
+      ],
+      "notes": "Non-2xx responses stop the workflow (Never Error is off).",
+      "notesInFlow": true,
+      "onError": "stopWorkflow"
+    },
+    {
+      "parameters": {
+        "batchSize": 10,
+        "options": {}
+      },
+      "id": "9c5d0e1f-3a4b-4c7d-8e9f-2a3b4c5d6e7f",
+      "name": "Loop Over Overdue Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0123456789",
+          "mode": "id",
+          "cachedResultName": "#lendloop"
+        },
+        "messageType": "text",
+        "text": "=:warning: *Overdue LendLoop loan*\n\n*Tool:* {{ $json.toolName }}\n*Borrower:* {{ $json.borrowerEmail }}\n*Due date:* {{ $json.endDate }}\n*Request ID:* {{ $json.requestId }}",
+        "otherOptions": {}
+      },
+      "id": "ad6e1f2a-4b5c-4d8e-9f0a-3b4c5d6e7f80",
+      "name": "Slack - Send Overdue Reminder",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        -80,
+        -140
+      ],
+      "notes": "MOCK CREDENTIAL: select your Slack Access Token credential and replace channel C0123456789 (or #lendloop) with the real channel.",
+      "notesInFlow": true,
+      "onError": "stopWorkflow",
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_SLACK_CREDENTIAL_ID",
+          "name": "LendLoop Slack"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 2,
+        "options": {}
+      },
+      "id": "be7f2a3b-5c6d-4e9f-8a1b-4c5d6e7f8091",
+      "name": "Merge - Keep Request IDs",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.1,
+      "position": [
+        160,
+        -60
+      ],
+      "notes": "Slack returns its API response, so this merges the original overdue items back in by position. That keeps requestId available for the ack call.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const requestIds = $input.all().map((item) => item.json.requestId);\nreturn [{ json: { requestIds } }];"
+      },
+      "id": "d1a4b5c6-7e8f-4a2b-8c3d-6e7f8091a2b3",
+      "name": "Code - Build Ack Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        -60
+      ],
+      "notes": "Collapses the merged batch into one item so the ack request runs once with the full requestIds array.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL }}/api/reminders/ack",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.N8N_SHARED_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "cf8a3b4c-6d7e-4f0a-9b2c-5d6e7f8091a2",
+      "name": "HTTP - Ack Reminders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        -60
+      ],
+      "notes": "Runs only after every Slack message in the batch succeeds. Any non-2xx response stops the workflow and leaves this batch unacknowledged.",
+      "notesInFlow": true,
+      "onError": "stopWorkflow"
+    },
+    {
+      "parameters": {},
+      "id": "d09b4c5d-7e8f-4a1b-8c3d-6e7f8091a2b3",
+      "name": "All Reminders Sent",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        160
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule - Daily 09:00": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Get Overdue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Get Overdue": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Overdue Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Overdue Items": {
+      "main": [
+        [
+          {
+            "node": "All Reminders Sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack - Send Overdue Reminder",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge - Keep Request IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack - Send Overdue Reminder": {
+      "main": [
+        [
+          {
+            "node": "Merge - Keep Request IDs",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge - Keep Request IDs": {
+      "main": [
+        [
+          {
+            "node": "Code - Build Ack Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Build Ack Payload": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Ack Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Ack Reminders": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Overdue Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "e1ac5d6e-8f90-4b2c-9d4e-7f8091a2b3c4",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
