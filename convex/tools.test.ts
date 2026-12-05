@@ -74,6 +74,21 @@ describe("tools", () => {
     });
     expect(garden.map((tool) => tool.name)).toEqual(["Garden hose"]);
 
+    const lowerCase = await t.query(api.tools.listPublic, {
+      category: "garden",
+    });
+    expect(lowerCase.map((tool) => tool.name)).toEqual(["Garden hose"]);
+
+    const upperCase = await t.query(api.tools.listPublic, {
+      category: "GARDEN",
+    });
+    expect(upperCase.map((tool) => tool.name)).toEqual(["Garden hose"]);
+
+    const partial = await t.query(api.tools.listPublic, {
+      category: "ard",
+    });
+    expect(partial.map((tool) => tool.name)).toEqual(["Garden hose"]);
+
     const noMatch = await t.query(api.tools.listPublic, {
       category: "Kitchen",
     });

@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { AlertTriangle } from "@/components/ui/icons";
 
 type State = { error: Error | null };
 
@@ -27,19 +28,26 @@ export class QueryErrorBoundary extends Component<
       return (
         <div
           role="alert"
-          className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          className="mt-4 rounded-2xl border border-[#eccabf] bg-clay-soft/60 p-5 text-sm text-[#93351f]"
         >
-          <p className="font-medium">
-            Could not load {this.props.label}.
-          </p>
-          <p className="mt-1 text-red-600">{this.state.error.message}</p>
-          <button
-            type="button"
-            onClick={() => this.setState({ error: null })}
-            className="mt-3 rounded-full border border-red-300 bg-white px-3 py-1.5 font-medium transition-colors hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2"
-          >
-            Try again
-          </button>
+          <div className="flex items-start gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/60">
+              <AlertTriangle className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="font-semibold">
+                Could not load {this.props.label}.
+              </p>
+              <p className="mt-1 text-[#a8533c]">{this.state.error.message}</p>
+              <button
+                type="button"
+                onClick={() => this.setState({ error: null })}
+                className="mt-3 rounded-full border border-[#dcae9e] bg-white/70 px-3.5 py-1.5 text-xs font-semibold transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a8402a]/30 focus-visible:ring-offset-2"
+              >
+                Try again
+              </button>
+            </div>
+          </div>
         </div>
       );
     }
