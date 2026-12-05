@@ -1,12 +1,16 @@
 "use client";
 
 import { useMutation } from "convex/react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { Alert } from "@/components/ui/feedback";
+import {
+  inputClass,
+  labelClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/components/ui/form";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-
-const inputClass =
-  "w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500";
 
 function todayUtc() {
   return new Date().toISOString().slice(0, 10);
@@ -43,6 +47,8 @@ export function RequestBorrowModal({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [sent, setSent] = useState(false);
+  const hintId = useId();
+  const errorId = useId();
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -84,14 +90,15 @@ export function RequestBorrowModal({
         type="button"
         aria-label="Close request dialog"
         onClick={onClose}
-        className="absolute inset-0 bg-zinc-950/40"
+        className="absolute inset-0 bg-zinc-950/40 backdrop-blur-[1px]"
       />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="request-dialog-title"
-        className="relative w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl"
+        aria-describedby={sent ? undefined : hintId}
+        className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl sm:p-6"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -106,7 +113,7 @@ export function RequestBorrowModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full border border-zinc-300 px-3 py-1 text-sm font-medium transition-colors hover:bg-zinc-50"
+            className={secondaryButtonClass}
           >
             Close
           </button>
@@ -114,30 +121,35 @@ export function RequestBorrowModal({
 
         {sent ? (
           <div className="mt-6 flex flex-col gap-4">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-              <p className="font-medium">Request sent</p>
-              <p className="mt-1">
+            <Alert toned="success">
+              <span className="block font-medium">Request sent</span>
+              <span className="mt-1 block">
                 {formatDate(startDate)} to {formatDate(endDate)}
-              </p>
-              <p className="mt-1">
+              </span>
+              <span className="mt-1 block">
                 The owner will review it. You can follow the status in your
                 dashboard.
-              </p>
-            </div>
+              </span>
+            </Alert>
             <button
               type="button"
               onClick={onClose}
-              className="w-fit rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700"
+              className={`w-fit ${primaryButtonClass}`}
             >
               Done
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
+          <form
+            onSubmit={handleSubmit}
+            aria-describedby={error ? errorId : undefined}
+            className="mt-6 flex flex-col gap-4"
+          >
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="flex flex-col gap-1 text-sm font-medium">
+              <label className={labelClass}>
                 Start date
                 <input
+                  autoFocus
                   required
                   type="date"
                   min={today}
@@ -153,7 +165,7 @@ export function RequestBorrowModal({
                 />
               </label>
 
-              <label className="flex flex-col gap-1 text-sm font-medium">
+              <label className={labelClass}>
                 End date
                 <input
                   required
@@ -166,29 +178,29 @@ export function RequestBorrowModal({
               </label>
             </div>
 
-            <p className="text-xs text-zinc-500">
+            <p id={hintId} className="text-xs leading-5 text-zinc-500">
               Dates are inclusive. Overlapping pending or approved requests are
               not allowed.
             </p>
 
             {error ? (
-              <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                {error}
-              </p>
+              <div id={errorId}>
+                <Alert>{error}</Alert>
+              </div>
             ) : null}
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50"
+                className={primaryButtonClass}
               >
-                {saving ? "Sending..." : "Send request"}
+                {saving ? "Sending…" : "Send request"}
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-50"
+                className={secondaryButtonClass}
               >
                 Cancel
               </button>

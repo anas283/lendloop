@@ -4,38 +4,20 @@ import type { FunctionReturnType } from "convex/server";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
+import { Alert, EmptyState, LoadingState } from "@/components/ui/feedback";
+import { dangerButtonClass } from "@/components/ui/form";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { api } from "@/convex/_generated/api";
 
 type AdminListing = FunctionReturnType<typeof api.tools.adminListings>[number];
 type AdminLoan = FunctionReturnType<typeof api.requests.adminLoans>[number];
 type AdminUser = FunctionReturnType<typeof api.users.list>[number];
 
-const statusStyles: Record<string, string> = {
-  available: "bg-emerald-50 text-emerald-700",
-  lent: "bg-sky-50 text-sky-700",
-  unavailable: "bg-zinc-100 text-zinc-600",
-  pending: "bg-amber-50 text-amber-700",
-  approved: "bg-emerald-50 text-emerald-700",
-  declined: "bg-zinc-100 text-zinc-600",
-  returned: "bg-sky-50 text-sky-700",
-};
-
-const tableWrapper = "mt-4 overflow-x-auto rounded-xl border border-zinc-200";
+const tableWrapper =
+  "mt-4 overflow-x-auto rounded-xl border border-zinc-200 bg-white";
 const thClass =
   "whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500";
 const tdClass = "whitespace-nowrap px-4 py-3 text-sm";
-
-function StatusPill({ status }: { status: string }) {
-  return (
-    <span
-      className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
-        statusStyles[status] ?? "bg-zinc-100 text-zinc-600"
-      }`}
-    >
-      {status}
-    </span>
-  );
-}
 
 function formatDate(value: string) {
   return new Date(`${value}T00:00:00.000Z`).toLocaleDateString(undefined, {
@@ -56,29 +38,6 @@ function personLabel(
 ) {
   if (!person) return fallback;
   return person.name ? `${person.name} (${person.email})` : person.email;
-}
-
-function LoadingPanel({ label }: { label: string }) {
-  return <p className="mt-4 text-sm text-zinc-500">Loading {label}...</p>;
-}
-
-function EmptyPanel({ children }: { children: string }) {
-  return (
-    <p className="mt-4 rounded-xl border border-dashed border-zinc-300 p-6 text-sm text-zinc-500">
-      {children}
-    </p>
-  );
-}
-
-function ErrorNote({ message }: { message: string }) {
-  return (
-    <p
-      role="alert"
-      className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-    >
-      {message}
-    </p>
-  );
 }
 
 export function AdminPanel() {
@@ -147,12 +106,12 @@ function AdminListings() {
         Every tool on the platform, newest first.
       </p>
 
-      {error ? <ErrorNote message={error} /> : null}
+      {error ? <Alert className="mt-4">{error}</Alert> : null}
 
       {listings === undefined ? (
-        <LoadingPanel label="listings" />
+        <LoadingState label="listings" />
       ) : listings.length === 0 ? (
-        <EmptyPanel>No tools have been listed yet.</EmptyPanel>
+        <EmptyState>No tools have been listed yet.</EmptyState>
       ) : (
         <div className={tableWrapper}>
           <table className="w-full text-left">
@@ -181,16 +140,17 @@ function AdminListings() {
                   <td className={tdClass}>{tool.category}</td>
                   <td className={tdClass}>{tool.condition}</td>
                   <td className={tdClass}>
-                    <StatusPill status={tool.status} />
+                    <StatusBadge status={tool.status} />
                   </td>
                   <td className={tdClass}>
                     <button
                       type="button"
                       disabled={busyId !== null}
                       onClick={() => handleRemove(tool)}
-                      className="rounded-full border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
+                      aria-label={`Remove ${tool.name}`}
+                      className={`px-3 py-1.5 ${dangerButtonClass}`}
                     >
-                      {busyId === tool._id ? "Removing..." : "Remove"}
+                      {busyId === tool._id ? "Removing…" : "Remove"}
                     </button>
                   </td>
                 </tr>
@@ -214,9 +174,9 @@ function AdminLoansTable() {
       </p>
 
       {loans === undefined ? (
-        <LoadingPanel label="loans" />
+        <LoadingState label="loans" />
       ) : loans.length === 0 ? (
-        <EmptyPanel>No requests have been made yet.</EmptyPanel>
+        <EmptyState>No requests have been made yet.</EmptyState>
       ) : (
         <div className={tableWrapper}>
           <table className="w-full text-left">
@@ -245,7 +205,7 @@ function AdminLoansTable() {
                     {formatRange(loan.startDate, loan.endDate)}
                   </td>
                   <td className={tdClass}>
-                    <StatusPill status={loan.status} />
+                    <StatusBadge status={loan.status} />
                   </td>
                 </tr>
               ))}
@@ -287,12 +247,12 @@ function AdminUsers() {
         Toggle trusted-lender access for any account.
       </p>
 
-      {error ? <ErrorNote message={error} /> : null}
+      {error ? <Alert className="mt-4">{error}</Alert> : null}
 
       {users === undefined ? (
-        <LoadingPanel label="users" />
+        <LoadingState label="users" />
       ) : users.length === 0 ? (
-        <EmptyPanel>No users have signed up yet.</EmptyPanel>
+        <EmptyState>No users have signed up yet.</EmptyState>
       ) : (
         <div className={tableWrapper}>
           <table className="w-full text-left">
@@ -317,7 +277,7 @@ function AdminUsers() {
                     </span>
                   </td>
                   <td className={tdClass}>
-                    <label className="inline-flex cursor-pointer items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg focus-within:ring-2 focus-within:ring-zinc-900/20">
                       <input
                         type="checkbox"
                         checked={user.trustedLender}
@@ -325,11 +285,11 @@ function AdminUsers() {
                         onChange={(event) =>
                           toggleTrusted(user, event.target.checked)
                         }
-                        className="h-4 w-4 rounded border-zinc-300 accent-zinc-900"
+                        className="h-4 w-4 rounded border-zinc-300 accent-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/30 focus-visible:ring-offset-2"
                       />
                       <span className="text-sm text-zinc-600">
                         {busyId === user._id
-                          ? "Saving..."
+                          ? "Saving…"
                           : user.trustedLender
                             ? "Trusted"
                             : "Not trusted"}
